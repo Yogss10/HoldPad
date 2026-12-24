@@ -52,7 +52,7 @@ To open HoldPad whenever you log in, add it in **System Settings › General ›
 2. Download the latest `.dmg`, drag HoldPad into Applications and choose **Replace**.
 3. Open it and click **Open Anyway** again, as in part 2. Your settings and the permission are kept.
 
-### Or build it yourself
+### Build it yourself instead
 
 With Apple's Command Line Tools (`xcode-select --install`):
 
