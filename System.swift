@@ -214,6 +214,43 @@ enum Volume {
     }
 }
 
+/// The first display whose brightness macOS can change, usually the built-in one. macOS has no public way
+/// to read or set it, so this uses the private DisplayServices framework.
+enum Brightness {
+    private typealias CanChange = @convention(c) (CGDirectDisplayID) -> Bool
+    private typealias Get = @convention(c) (CGDirectDisplayID, UnsafeMutablePointer<Float>) -> Int32
+    private typealias Set = @convention(c) (CGDirectDisplayID, Float) -> Int32
+
+    private static let library = dlopen("/System/Library/PrivateFrameworks/DisplayServices.framework/DisplayServices", RTLD_LAZY)
+    private static let canChange = function("DisplayServicesCanChangeBrightness", as: CanChange.self)
+    private static let get = function("DisplayServicesGetBrightness", as: Get.self)
+    private static let set = function("DisplayServicesSetBrightness", as: Set.self)
+
+    private static func function<T>(_ name: String, as type: T.Type) -> T? {
+        library.flatMap { dlsym($0, name) }.map { unsafeBitCast($0, to: type) }
+    }
+
+    private static var display: CGDirectDisplayID? {
+        guard let canChange else { return nil }
+        var ids = [CGDirectDisplayID](repeating: 0, count: 16), count = UInt32(0)
+        CGGetOnlineDisplayList(16, &ids, &count)
+        return ids.prefix(Int(count)).first { canChange($0) }
+    }
+
+    /// 0...1, or nil when it can't be read.
+    static var level: Float? {
+        get {
+            var value = Float(0)
+            guard let get, set != nil, let display, get(display, &value) == 0 else { return nil }
+            return value
+        }
+        set {
+            guard let set, let display, let newValue else { return }
+            _ = set(display, min(1, max(0, newValue)))
+        }
+    }
+}
+
 /// A system-wide keyboard shortcut. Needs no permission, and other apps don't see the key press.
 @MainActor
 final class HotKey {

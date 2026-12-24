@@ -23,6 +23,34 @@ struct NoticeView: View {
     }
 }
 
+/// Shown in the same place while an edge is changing the volume or brightness.
+struct LevelView: View {
+    let action: SliderAction
+    let level: Float
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: action == .volume ? (level > 0 ? "speaker.wave.2.fill" : "speaker.slash.fill") : "sun.max.fill")
+                .font(.title2).foregroundStyle(Color.accentColor).frame(width: 28)
+            VStack(spacing: 6) {
+                HStack {
+                    Text(action.rawValue)
+                    Spacer()
+                    Text("\(Int((level * 100).rounded()))%").monospacedDigit()
+                }
+                .font(.headline)
+                Capsule().fill(.secondary.opacity(0.3)).frame(height: 6)
+                    .overlay(alignment: .leading) { Capsule().fill(Color.accentColor).frame(width: 170 * CGFloat(level)) }
+            }
+            .frame(width: 170)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .fixedSize()
+    }
+}
+
 struct SettingsView: View {
     @ObservedObject var pad: PadController
 
@@ -118,6 +146,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         showState(false)
         subscription = pad.$isOn.dropFirst().sink { [weak self] in self?.showState($0); self?.showNotice($0) }
+        pad.onLevel = { [weak self] in self?.show(LevelView(action: $0, level: $1), for: 1) }
         pad.start()
         if !pad.trusted { showSettings() }
     }
@@ -140,18 +169,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         toggleItem.title = on ? "Turn Off" : "Turn On"
     }
 
-    /// Top right, like a macOS notification, for two seconds.
     private func showNotice(_ on: Bool) {
+        show(NoticeView(isOn: on, shortcut: pad.config.shortcut.rawValue), for: 2)
+    }
+
+    /// Top right, like a macOS notification.
+    private func show<Content: View>(_ content: Content, for seconds: Double) {
         guard let screen = NSScreen.screens.first(where: { $0.frame.contains(NSEvent.mouseLocation) }) ?? NSScreen.main else { return }
-        let view = NSHostingView(rootView: NoticeView(isOn: on, shortcut: pad.config.shortcut.rawValue))
+        let view = notice.contentView as? NSHostingView<Content> ?? NSHostingView(rootView: content)
+        view.rootView = content
         let size = view.fittingSize, area = screen.visibleFrame
-        notice.contentView = view
+        if notice.contentView !== view { notice.contentView = view }
         notice.setFrame(NSRect(x: area.maxX - size.width - 16, y: area.maxY - size.height - 16, width: size.width, height: size.height), display: true)
         notice.orderFrontRegardless()
         hideNotice?.cancel()
         let hide = DispatchWorkItem { [weak self] in self?.notice.orderOut(nil) }
         hideNotice = hide
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2, execute: hide)
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: hide)
     }
 }
 

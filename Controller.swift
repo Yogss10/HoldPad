@@ -63,7 +63,7 @@ struct Config: Codable, Equatable {
 
 @MainActor
 final class PadController: ObservableObject {
-    @Published var config = Config.load() {
+    @Published var config: Config {
         didSet {
             config.save()
             if config.shortcut != oldValue.shortcut { registerShortcut() }
@@ -72,6 +72,9 @@ final class PadController: ObservableObject {
     @Published private(set) var trusted = false
     @Published private(set) var isOn = false
     @Published private(set) var shortcutTaken = false
+
+    /// Called during a slide with the new level, 0...1.
+    var onLevel: ((SliderAction, Float) -> Void)?
 
     let reader = TouchReader()
     private(set) var engine = PadEngine()
@@ -83,6 +86,8 @@ final class PadController: ObservableObject {
     private var swallowedPress = false
     private var ignoreClicksUntil = Date.distantPast // tap-to-click arrives just after the finger lifts
     private var lastTyped = Date.distantPast
+
+    init(config: Config = .load()) { self.config = config }
 
     func start() {
         HotKey.onPress = { [weak self] in self?.toggle() }
@@ -199,12 +204,18 @@ final class PadController: ObservableObject {
     }
 
     private func slide(_ action: SliderAction, _ amount: CGFloat) {
-        if let steps = action.steps {
+        if action == .brightness, let level = Brightness.level {
+            let new = min(1, max(0, level + Float(amount)))
+            Brightness.level = new
+            onLevel?(action, new)
+        } else if let steps = action.steps { // without a readable level, brightness uses the keys and macOS shows it
             let count = whole(amount * steps)
             for _ in 0..<abs(count) { action.step(up: count > 0) }
         } else if action == .volume, let level = Volume.level {
             if amount > 0 { Volume.unmute() }
-            Volume.level = level + Float(amount)
+            let new = min(1, max(0, level + Float(amount)))
+            Volume.level = new
+            onLevel?(action, new)
         } else if action == .scroll {
             let pixels = whole(amount * 1500)
             if pixels != 0 { Keys.scroll(Int32(pixels)) }

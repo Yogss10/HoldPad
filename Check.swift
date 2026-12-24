@@ -89,14 +89,16 @@ func selfCheck(preview path: String) throws {
     for _ in 0..<30 { trackpads = reader.start(); RunLoop.main.run(until: Date().addingTimeInterval(0.02)); reader.stop() }
 
     // The pad takes the pointer and clicks only while it is using a touch, and always gives them back.
-    let pad = PadController()
+    var still = Config()
+    still.left = .nothing // so the check changes nothing on this Mac
+    let pad = PadController(config: still)
     func event(_ type: CGEventType) -> Bool {
         let event = CGEvent(source: nil)! // at the pointer's current place
         event.type = type
         return pad.shouldSwallow(type, event)
     }
     func click() -> [Bool] { [event(.leftMouseDown), event(.leftMouseDragged), event(.leftMouseUp)] }
-    func slide() { pad.touched([]); pad.touched(at(0.05, 0.5)); pad.touched(at(0.05, 0.525)) } // too short to change brightness
+    func slide() { pad.touched([]); pad.touched(at(0.05, 0.5)); pad.touched(at(0.05, 0.525)) }
     let free = [false, false, false], taken = [true, true, true]
 
     slide()
@@ -124,6 +126,9 @@ func selfCheck(preview path: String) throws {
     let renderer = ImageRenderer(content: VStack(spacing: 12) {
         NoticeView(isOn: true, shortcut: config.shortcut.rawValue)
         NoticeView(isOn: false, shortcut: config.shortcut.rawValue)
+        LevelView(action: .volume, level: 0.5)
+        LevelView(action: .brightness, level: 1)
+        LevelView(action: .volume, level: 0)
     }.padding(20).background(.white))
     renderer.scale = 2
     guard let tiff = renderer.nsImage?.tiffRepresentation,
