@@ -20,7 +20,7 @@ In Settings (the hand icon in the menu bar) you can change what each part does, 
 You need macOS 14 or later and a trackpad.
 
 1. Download the latest `.dmg` from Releases, open it and drag HoldPad into Applications.
-2. Open HoldPad. macOS says it can't verify the app, because it isn't notarized by Apple. Close the message.
+2. Open HoldPad. macOS says it can't verify the app, because it isn't notarized by Apple. Click **Done**, not **Move to Trash**.
 3. In **System Settings › Privacy & Security**, scroll down and click **Open Anyway** next to HoldPad.
 4. In HoldPad's window, click **Allow in System Settings…** and turn HoldPad on.
 
