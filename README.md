@@ -53,3 +53,7 @@ HoldPad needs **Accessibility** to hold the pointer still during a slide and to 
 - Skip back and forward press the ← and → keys, so the video has to be in front, and how far it skips depends on the player.
 - While the controls are on, a tap at the very top of the trackpad presses a button instead of clicking.
 - It has been tested on one Apple silicon MacBook with macOS 27.0. Intel Macs, Magic Trackpads and earlier versions of macOS should work but haven't been tried.
+
+## Licence
+
+[MIT](LICENSE)
