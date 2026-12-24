@@ -1,0 +1,7 @@
+HoldPad.app/
+*.dmg
+preview.png
+icon/HoldPad.iconset/
+.DS_Store
+*.p12
+*.pem
