@@ -103,6 +103,10 @@ try MainActor.assumeIsolated {
     image.size = size
     frame.cacheDisplay(in: frame.bounds, to: image)
     NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: image)
+    // The sliders come out partly see-through, which shows on GitHub's dark pages.
+    NSGraphicsContext.current!.compositingOperation = .destinationOver
+    NSColor(white: 0.95, alpha: 1).setFill()
+    NSBezierPath(rect: frame.bounds).fill()
     let corners = NSBezierPath(rect: frame.bounds)
     corners.append(NSBezierPath(roundedRect: frame.bounds, xRadius: 16, yRadius: 16))
     corners.windingRule = .evenOdd
