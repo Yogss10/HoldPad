@@ -4,6 +4,8 @@
 
 Turns your Mac's trackpad into a control pad whenever you want one. Press **⌃⌥T** to turn it on, and again to turn it off.
 
+<img src="images/trackpad.png" width="640" alt="The trackpad with the controls on. Along the top: skip back, play or pause, and skip forward. Left edge: brightness. Right edge: volume. Middle: pointer.">
+
 | With one finger | It does this to start with |
 |---|---|
 | Slide the left edge | Brightness |
@@ -14,6 +16,8 @@ Turns your Mac's trackpad into a control pad whenever you want one. Press **⌃�
 Hold a skip button to keep skipping; the total adds up on screen until you lift your finger. The volume or brightness level shows at the top right while you slide. Gestures with two or more fingers always stay macOS's own.
 
 In Settings (the hand icon in the menu bar) you can change what each part does, how fast each edge slides, and the shortcut. **Show trackpad layout** puts a small picture of the trackpad on screen while the controls are on, with what each part does and where your finger is. You can also turn on **Draw shapes**: one finger then draws in the middle instead of moving the pointer, and a circle, tick, Z or swipe runs an action you choose.
+
+<img src="images/settings.png" width="320" alt="HoldPad's settings: the shortcut, the trackpad layout, what each edge and top button does, slide speeds, skip length and drawing shapes.">
 
 ## Install
 
