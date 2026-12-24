@@ -51,6 +51,26 @@ struct LevelView: View {
     }
 }
 
+/// Shown in the same place while skipping through a video.
+struct SkipView: View {
+    let seconds: Int
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: seconds < 0 ? "backward.fill" : "forward.fill").font(.title2).foregroundStyle(Color.accentColor).frame(width: 28)
+            Text(seconds < 0 ? "Skip back" : "Skip forward")
+            Spacer()
+            Text("\(seconds < 0 ? "−" : "+")\(abs(seconds)) s").monospacedDigit()
+        }
+        .font(.headline)
+        .frame(width: 210)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .fixedSize()
+    }
+}
+
 /// A picture of the trackpad with what each part does and where the fingers are.
 struct LayoutView: View {
     @ObservedObject var pad: PadController
@@ -132,6 +152,12 @@ struct SettingsView: View {
                 picker("Left", $pad.config.buttons[0])
                 picker("Middle", $pad.config.buttons[1])
                 picker("Right", $pad.config.buttons[2])
+                if pad.config.buttons.contains(where: { $0.skipDirection != 0 }) {
+                    Stepper(value: $pad.config.skipSeconds, in: 5...30, step: 5) {
+                        Text("One skip is \(pad.config.skipSeconds) seconds")
+                        Text("Hold a skip button to keep skipping. Set this to what your video player does, so the total shown is right.")
+                    }
+                }
             }
             Section("Draw in the middle") {
                 Toggle(isOn: $pad.config.drawShapes) {
@@ -199,6 +225,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         pad.$isOn.combineLatest(pad.$config).map { $0 && $1.showLayout }.removeDuplicates()
             .sink { [weak self] in self?.showLayout($0) }.store(in: &subscriptions)
         pad.onLevel = { [weak self] in self?.show(LevelView(action: $0, level: $1), for: 1) }
+        pad.onSkip = { [weak self] in self?.show(SkipView(seconds: $0), for: 1) }
         pad.start()
         if !pad.trusted { showSettings() }
     }

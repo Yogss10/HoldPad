@@ -76,6 +76,9 @@ enum Action: String, CaseIterable, Codable {
     case newTab = "New Tab", closeTab = "Close Tab", reopenTab = "Reopen Tab", back = "Back", forward = "Forward"
 
 
+    /// Which way this skips in a video, or 0.
+    var skipDirection: Int { self == .skipForward ? 1 : self == .skipBack ? -1 : 0 }
+
     func run() {
         switch self {
         case .nothing: break

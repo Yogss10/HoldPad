@@ -124,6 +124,30 @@ func selfCheck(preview path: String) throws {
     precondition(pad.fingers.touches.isEmpty) // only followed for the layout picture
     pad.turn(on: false)
 
+    // A tap skips once, a hold keeps skipping until the finger lifts, moves away or something is typed.
+    let video = PadController(config: Config())
+    var ran: [Action] = [], totals: [Int] = []
+    video.run = { ran.append($0) }
+    video.onSkip = { totals.append($0) }
+    func wait(_ seconds: Double) { RunLoop.main.run(until: Date().addingTimeInterval(seconds)) }
+    func result() -> ([Action], [Int]) { defer { ran = []; totals = [] }; return (ran, totals) }
+    video.turn(on: true)
+    video.touched([]); video.touched(at(0.9, 0.9)); wait(0.1); video.touched([])
+    precondition(result() == ([.skipForward], [5]))
+    video.touched(at(0.1, 0.9)); wait(1); video.touched([]); wait(0.4)
+    var (held, sums) = result()
+    precondition(held.count >= 2 && held.allSatisfy { $0 == .skipBack } && sums == held.indices.map { -5 * ($0 + 1) })
+    video.touched(at(0.5, 0.9)); wait(0.8); video.touched([])
+    precondition(result() == ([.playPause], [])) // only skips repeat
+    for interrupt in [{ video.touched(at(0.9, 0.5)) }, { _ = video.shouldSwallow(.keyDown, CGEvent(source: nil)!) }, { video.turn(on: false) }] {
+        video.touched([]); video.touched(at(0.9, 0.9)); wait(0.5)
+        interrupt()
+        (held, sums) = result()
+        precondition(held == [.skipForward])
+        wait(0.4); video.touched([])
+        precondition(result() == ([], []))
+    }
+
     var shown = Config()
     shown.showLayout = true
     let picture = PadController(config: shown)
@@ -134,6 +158,8 @@ func selfCheck(preview path: String) throws {
         LevelView(action: .volume, level: 0.5)
         LevelView(action: .brightness, level: 1)
         LevelView(action: .volume, level: 0)
+        SkipView(seconds: 15)
+        SkipView(seconds: -600)
         LayoutView(pad: picture, fingers: picture.fingers)
     }.padding(20).background(.white))
     renderer.scale = 2

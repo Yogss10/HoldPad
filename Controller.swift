@@ -20,6 +20,7 @@ struct Config: Codable, Equatable {
     var shortcut = Shortcut.t
     var drawShapes = false
     var showLayout = false
+    var skipSeconds = 5 // what one skip does in the video player; only used to show the total
     var left = SliderAction.brightness
     var right = SliderAction.volume
     var leftSpeed = 1.0
@@ -45,6 +46,7 @@ struct Config: Codable, Equatable {
         shortcut = try saved.decodeIfPresent(Shortcut.self, forKey: .shortcut) ?? shortcut
         drawShapes = try saved.decodeIfPresent(Bool.self, forKey: .drawShapes) ?? drawShapes
         showLayout = try saved.decodeIfPresent(Bool.self, forKey: .showLayout) ?? showLayout
+        skipSeconds = min(30, max(5, try saved.decodeIfPresent(Int.self, forKey: .skipSeconds) ?? skipSeconds))
         left = try saved.decodeIfPresent(SliderAction.self, forKey: .left) ?? left
         right = try saved.decodeIfPresent(SliderAction.self, forKey: .right) ?? right
         func speed(_ key: CodingKeys) throws -> Double {
@@ -85,6 +87,10 @@ final class PadController: ObservableObject {
     /// Called during a slide with the new level, 0...1.
     var onLevel: ((SliderAction, Float) -> Void)?
 
+    /// Called after each skip with the seconds skipped so far by this touch, negative for back.
+    var onSkip: ((Int) -> Void)?
+    var run: (Action) -> Void = { $0.run() } // replaced in the self-check, which presses no keys
+
     let fingers = Fingers()
     let reader = TouchReader()
     private(set) var engine = PadEngine()
@@ -94,6 +100,8 @@ final class PadController: ObservableObject {
     private var sliderRemainder: CGFloat = 0
     private var anchor: CGPoint? // where the pointer is held while the pad has the touch
     private var swallowedPress = false
+    private var holdTimer: Timer?
+    private var skips = 0 // by the touch that is down
     private var ignoreClicksUntil = Date.distantPast // tap-to-click arrives just after the finger lifts
     private var lastTyped = Date.distantPast
 
@@ -182,6 +190,7 @@ final class PadController: ObservableObject {
 
     /// Gives the current touch, if the pad has one, back to macOS.
     private func letGo() {
+        endHold()
         if engine.ownsTouch { engine.handToSystem() }
         freezePointer(false)
     }
@@ -204,12 +213,45 @@ final class PadController: ObservableObject {
         if engine.ownsTouch && anchor == nil { sliderRemainder = 0 }
         freezePointer(engine.ownsTouch)
         outputs.forEach(handle)
+        if case .button(let index, _) = engine.mode, config.buttons[index].skipDirection != 0 {
+            if holdTimer == nil { startHold(config.buttons[index]) }
+        } else {
+            endHold()
+        }
+    }
+
+    /// Keeps skipping while a finger rests on a skip button.
+    private func startHold(_ action: Action) {
+        let timer = Timer(fire: Date().addingTimeInterval(0.4), interval: 0.25, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated {
+                // The limit is for a trackpad that disconnects mid-hold and never reports the finger lifting.
+                guard let self, self.skips < 120 else { return }
+                self.skip(action)
+            }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        holdTimer = timer
+    }
+
+    private func endHold() {
+        holdTimer?.invalidate()
+        holdTimer = nil
+        skips = 0
+    }
+
+    private func skip(_ action: Action) {
+        run(action)
+        skips += 1
+        onSkip?(action.skipDirection * skips * config.skipSeconds)
     }
 
     private func handle(_ output: PadEngine.Output) {
         switch output {
-        case .press(let index): config.buttons[index].run()
-        case .shape(let points): Shape.recognize(points).flatMap { config.shapes[$0.rawValue] }?.run()
+        case .press(let index):
+            let action = config.buttons[index]
+            if action.skipDirection == 0 { run(action) } else if skips == 0 { skip(action) } // a hold has already skipped
+            endHold()
+        case .shape(let points): Shape.recognize(points).flatMap { config.shapes[$0.rawValue] }.map(run)
         case .slide(let side, let amount):
             slide(side == .left ? config.left : config.right, config.travel(side, amount))
         }
