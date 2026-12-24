@@ -19,12 +19,38 @@ In Settings (the hand icon in the menu bar) you can change what each part does, 
 
 You need macOS 14 or later and a trackpad.
 
-1. Download the latest `.dmg` from Releases, open it and drag HoldPad into Applications.
-2. Open HoldPad. macOS says it can't verify the app, because it isn't notarized by Apple. Click **Done**, not **Move to Trash**.
-3. In **System Settings › Privacy & Security**, scroll down and click **Open Anyway** next to HoldPad.
-4. In HoldPad's window, click **Allow in System Settings…** and turn HoldPad on.
+**1. Download and install**
 
-To open it whenever you log in, add it in **System Settings › General › Login Items**.
+1. Open the [latest release](https://github.com/Yogss10/HoldPad/releases/latest) and, under **Assets**, click the file ending in `.dmg`.
+2. Open the downloaded file and drag **HoldPad** onto the **Applications** folder.
+
+**2. Open it for the first time**
+
+macOS blocks HoldPad at first, because it isn't notarized (checked by Apple), which needs a paid developer account.
+
+1. Open HoldPad from your Applications folder. A message says **"HoldPad" Not Opened**.
+2. Click **Done**. Don't click **Move to Trash**, which deletes the app.
+3. Open **System Settings › Privacy & Security** and scroll down to **Security**.
+4. Click **Open Anyway** next to the message about HoldPad, then confirm with your password or Touch ID.
+
+No **Open Anyway** button? It disappears after about an hour. Open HoldPad again, click **Done**, and go straight back to that page.
+
+**3. Allow the permission**
+
+1. In HoldPad's window, click **Allow in System Settings…**
+2. Turn **HoldPad** on in the list. [Why it needs this](#permission-and-privacy)
+
+**4. Try it**
+
+Press **⌃⌥T** (Control + Option + T). A message at the top right says the trackpad controls are on. Slide a finger up the right edge of the trackpad to turn up the volume.
+
+To open HoldPad whenever you log in, add it in **System Settings › General › Login Items**.
+
+### Update
+
+1. Click the hand icon in the menu bar and choose **Quit HoldPad**.
+2. Download the latest `.dmg`, drag HoldPad into Applications and choose **Replace**.
+3. Open it and click **Open Anyway** again, as in part 2. Your settings and the permission are kept.
 
 ### Or build it yourself
 
