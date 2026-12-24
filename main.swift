@@ -51,6 +51,55 @@ struct LevelView: View {
     }
 }
 
+/// A picture of the trackpad with what each part does and where the fingers are.
+struct LayoutView: View {
+    @ObservedObject var pad: PadController
+    @ObservedObject var fingers: Fingers
+
+    private let height: CGFloat = 200
+    private var width: CGFloat { height * PadEngine.aspect }
+    private var edge: CGFloat { width * PadEngine.edge }
+    private var top: CGFloat { height * (1 - PadEngine.top) }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 0) {
+                ForEach(0..<PadEngine.buttons, id: \.self) { index in
+                    let action = pad.config.buttons[index]
+                    zone(action == .nothing ? "" : action.rawValue, width / CGFloat(PadEngine.buttons), top)
+                }
+            }
+            HStack(spacing: 0) {
+                slider(pad.config.left)
+                Text(pad.config.drawShapes ? "Draw shapes" : "Pointer").foregroundStyle(.secondary)
+                    .frame(width: width - 2 * edge, height: height - top)
+                slider(pad.config.right)
+            }
+        }
+        .font(.caption)
+        .overlay {
+            ForEach(fingers.touches, id: \.id) { touch in
+                Circle().fill(Color.accentColor.opacity(0.8)).frame(width: 22, height: 22)
+                    .position(x: touch.x * width, y: (1 - touch.y) * height)
+            }
+        }
+        .background(.regularMaterial)
+        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay { RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(.secondary.opacity(0.5)) }
+        .fixedSize()
+    }
+
+    private func slider(_ action: SliderAction) -> some View {
+        zone(action == .nothing ? "" : action.rawValue, height - top, edge).rotationEffect(.degrees(-90)).frame(width: edge, height: height - top)
+    }
+
+    private func zone(_ title: String, _ width: CGFloat, _ height: CGFloat) -> some View {
+        Text(title).lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 6)
+            .frame(width: width, height: height)
+            .background { RoundedRectangle(cornerRadius: 10, style: .continuous).fill(.secondary.opacity(0.2)).padding(3) }
+    }
+}
+
 struct SettingsView: View {
     @ObservedObject var pad: PadController
 
@@ -68,6 +117,10 @@ struct SettingsView: View {
             Section("Turn on and off") {
                 picker("Shortcut", $pad.config.shortcut)
                 if pad.shortcutTaken { Text("Another app is using this shortcut. Choose a different one.").foregroundStyle(.red) }
+                Toggle(isOn: $pad.config.showLayout) {
+                    Text("Show trackpad layout")
+                    Text("While the trackpad controls are on, a picture at the bottom right shows what each part does and where your finger is.")
+                }
             }
             Section("Slide an edge") {
                 picker("Left", $pad.config.left)
@@ -116,20 +169,17 @@ struct SettingsView: View {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let pad = PadController()
     private var notice: NSPanel!
+    private var layout: NSPanel!
     private var settings: NSWindow!
     private var statusItem: NSStatusItem!
     private var toggleItem: NSMenuItem!
-    private var subscription: AnyCancellable?
+    private var subscriptions: Set<AnyCancellable> = []
     private var hideNotice: DispatchWorkItem?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        notice = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-        notice.level = .statusBar
-        notice.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
-        notice.isOpaque = false
-        notice.backgroundColor = .clear
-        notice.ignoresMouseEvents = true
-        notice.hidesOnDeactivate = false
+        notice = overlayPanel()
+        layout = overlayPanel()
+        layout.contentView = NSHostingView(rootView: LayoutView(pad: pad, fingers: pad.fingers))
 
         settings = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(pad: pad)))
         settings.title = "HoldPad"
@@ -145,7 +195,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusItem.menu = menu
 
         showState(false)
-        subscription = pad.$isOn.dropFirst().sink { [weak self] in self?.showState($0); self?.showNotice($0) }
+        pad.$isOn.dropFirst().sink { [weak self] in self?.showState($0); self?.showNotice($0) }.store(in: &subscriptions)
+        pad.$isOn.combineLatest(pad.$config).map { $0 && $1.showLayout }.removeDuplicates()
+            .sink { [weak self] in self?.showLayout($0) }.store(in: &subscriptions)
         pad.onLevel = { [weak self] in self?.show(LevelView(action: $0, level: $1), for: 1) }
         pad.start()
         if !pad.trusted { showSettings() }
@@ -169,13 +221,34 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         toggleItem.title = on ? "Turn Off" : "Turn On"
     }
 
+    /// Floats over every app and lets clicks through.
+    private func overlayPanel() -> NSPanel {
+        let panel = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.level = .statusBar
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.ignoresMouseEvents = true
+        panel.hidesOnDeactivate = false
+        return panel
+    }
+
+    /// The screen the pointer is on.
+    private var screen: NSScreen? { NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? NSScreen.main }
+
+    private func showLayout(_ show: Bool) {
+        guard show, let area = screen?.visibleFrame, let size = layout.contentView?.fittingSize else { return layout.orderOut(nil) }
+        layout.setFrame(NSRect(x: area.maxX - size.width - 16, y: area.minY + 16, width: size.width, height: size.height), display: true)
+        layout.orderFrontRegardless()
+    }
+
     private func showNotice(_ on: Bool) {
         show(NoticeView(isOn: on, shortcut: pad.config.shortcut.rawValue), for: 2)
     }
 
     /// Top right, like a macOS notification.
     private func show<Content: View>(_ content: Content, for seconds: Double) {
-        guard let screen = NSScreen.screens.first(where: { $0.frame.contains(NSEvent.mouseLocation) }) ?? NSScreen.main else { return }
+        guard let screen else { return }
         let view = notice.contentView as? NSHostingView<Content> ?? NSHostingView(rootView: content)
         view.rootView = content
         let size = view.fittingSize, area = screen.visibleFrame

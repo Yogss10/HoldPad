@@ -19,6 +19,7 @@ enum Shortcut: String, CaseIterable, Codable {
 struct Config: Codable, Equatable {
     var shortcut = Shortcut.t
     var drawShapes = false
+    var showLayout = false
     var left = SliderAction.brightness
     var right = SliderAction.volume
     var leftSpeed = 1.0
@@ -43,6 +44,7 @@ struct Config: Codable, Equatable {
         let saved = try decoder.container(keyedBy: CodingKeys.self)
         shortcut = try saved.decodeIfPresent(Shortcut.self, forKey: .shortcut) ?? shortcut
         drawShapes = try saved.decodeIfPresent(Bool.self, forKey: .drawShapes) ?? drawShapes
+        showLayout = try saved.decodeIfPresent(Bool.self, forKey: .showLayout) ?? showLayout
         left = try saved.decodeIfPresent(SliderAction.self, forKey: .left) ?? left
         right = try saved.decodeIfPresent(SliderAction.self, forKey: .right) ?? right
         func speed(_ key: CodingKeys) throws -> Double {
@@ -61,6 +63,13 @@ struct Config: Codable, Equatable {
     func save() { UserDefaults.standard.set(try? JSONEncoder().encode(self), forKey: "config") }
 }
 
+/// Where the fingers are, for the layout picture. Separate from PadController so that a moving finger
+/// doesn't redraw Settings.
+@MainActor
+final class Fingers: ObservableObject {
+    @Published var touches: [Touch] = []
+}
+
 @MainActor
 final class PadController: ObservableObject {
     @Published var config: Config {
@@ -76,6 +85,7 @@ final class PadController: ObservableObject {
     /// Called during a slide with the new level, 0...1.
     var onLevel: ((SliderAction, Float) -> Void)?
 
+    let fingers = Fingers()
     let reader = TouchReader()
     private(set) var engine = PadEngine()
     private var hotKey: HotKey?
@@ -114,6 +124,7 @@ final class PadController: ObservableObject {
     func turn(on: Bool) {
         letGo()
         engine = PadEngine()
+        fingers.touches = []
         TouchReader.onTouches = { [weak self] in self?.touched($0) }
         if on { reader?.start() } else { reader?.stop() }
         if isOn != on { isOn = on }
@@ -185,6 +196,7 @@ final class PadController: ObservableObject {
 
     func touched(_ touches: [Touch]) {
         guard isOn else { return }
+        if config.showLayout { fingers.touches = touches }
         let wasUsing = engine.ownsTouch && !engine.isResting
         let outputs = engine.update(touches, shapes: config.drawShapes)
         if engine.ownsTouch, Date().timeIntervalSince(lastTyped) < 0.4 { engine.handToSystem() }

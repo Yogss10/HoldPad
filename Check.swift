@@ -60,7 +60,7 @@ func selfCheck(preview path: String) throws {
     precondition(try! JSONDecoder().decode(Config.self, from: JSONEncoder().encode(config)) == config)
     // Settings from the version with a hold key still load.
     let old = try! JSONDecoder().decode(Config.self, from: Data(#"{"key":"fn","left":"Scroll","buttons":["Mute","Copy","Undo"]}"#.utf8))
-    precondition(old.left == .scroll && old.right == .volume && old.buttons == [.mute, .copy, .undo] && old.shortcut == .t)
+    precondition(old.left == .scroll && old.right == .volume && old.buttons == [.mute, .copy, .undo] && old.shortcut == .t && !old.showLayout)
 
     // Each edge has its own speed: normal covers the full range in one slide.
     var fast = Config()
@@ -121,14 +121,20 @@ func selfCheck(preview path: String) throws {
     precondition(!event(.keyDown) && !event(.mouseMoved)) // typing lets go
     slide()
     precondition(!pad.engine.ownsTouch) // and a palm right after typing is ignored
+    precondition(pad.fingers.touches.isEmpty) // only followed for the layout picture
     pad.turn(on: false)
 
+    var shown = Config()
+    shown.showLayout = true
+    let picture = PadController(config: shown)
+    picture.fingers.touches = at(0.95, 0.5)
     let renderer = ImageRenderer(content: VStack(spacing: 12) {
         NoticeView(isOn: true, shortcut: config.shortcut.rawValue)
         NoticeView(isOn: false, shortcut: config.shortcut.rawValue)
         LevelView(action: .volume, level: 0.5)
         LevelView(action: .brightness, level: 1)
         LevelView(action: .volume, level: 0)
+        LayoutView(pad: picture, fingers: picture.fingers)
     }.padding(20).background(.white))
     renderer.scale = 2
     guard let tiff = renderer.nsImage?.tiffRepresentation,
